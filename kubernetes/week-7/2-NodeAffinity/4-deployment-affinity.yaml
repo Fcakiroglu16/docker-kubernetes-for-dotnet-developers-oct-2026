@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-affinity-deploy
+  namespace: scheduling-lab
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: web-affinity
+  template:
+    metadata:
+      labels:
+        app: web-affinity
+    spec:
+      affinity:
+        nodeAffinity:
+          # required + preferred birlikte kullanılabilir:
+          # Önce required ile uygun olmayan node'lar ELENİR, kalan node'lar arasında preferred ile PUANLAMA yapılır
+          # Affinity kuralı pod template içinde olduğu için 4 replica'nın TAMAMINA ayrı ayrı uygulanır
+
+          # required: Zorunlu kural. Uymayan node'a pod asla yerleşmez
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  # DoesNotExist operatörü: Bu key'e sahip node'lar hariç tutulur (value gerekmez)
+                  # node-role.kubernetes.io/control-plane label'ı control-plane node'larında otomatik bulunur
+                  # Sonuç: Pod'lar control-plane node'a ASLA gitmez, sadece worker node'lara yerleşir
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+          # preferred: Tercih kuralı. Uyan node varsa o tercih edilir, yoksa pod yine de yerleşir
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  # Exists operatörü: disktype key'i VAR mı diye bakar, değerine (ssd, nvme, hdd...) bakmaz
+                  # disktype label'ı olan worker node'lar +100 puan alır
+                  # Hiçbir node'da disktype yoksa pod'lar yine de normal şekilde worker'lara dağılır
+                  - key: disktype
+                    operator: Exists
+      containers:
+        - name: web
+          image: nginx:1.27-alpine
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

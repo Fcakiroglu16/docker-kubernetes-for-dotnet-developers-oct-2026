@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web-pdb
+  namespace: week7-lab
+spec:
+  maxUnavailable: 1                         # Aynı anda en fazla 1 Pod eksik olabilir (replika sayısı değişse de geçerli)
+  selector:
+    matchLabels:
+      app: web

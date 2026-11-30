@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Pod
+# NodeAffinity (Node Yakınlığı): Pod'ların belirli node'lar üzerinde çalışmasını sağlamak için kullanılır.
+# SimpleAffinity'nin (nodeSelector) daha gelişmiş versiyonudur.
+metadata:
+  name: web-required
+  namespace: scheduling-lab
+spec:
+  affinity:
+    nodeAffinity:
+      # requiredDuringSchedulingIgnoredDuringExecution:
+      # - Pod oluşturulurken (scheduling) kurallar ZORUNLUdur - kural uymayan node'a pod'u yerleştirmez
+      # - Pod oluşturulduktan sonra (execution) kurallar YOKSAYILIR - node label değişirse pod silinmez
+      # Bu kurala uygun node bulunamazsa Pod "Pending" durumunda kalır
+      requiredDuringSchedulingIgnoredDuringExecution:
+        # nodeSelectorTerms: Birden fazla kural yazılabilir (OR mantığıyla çalışır)
+        # Yani bu listede yazan kurallardan HERHANGI BİRİ sağlanırsa yeterli
+        nodeSelectorTerms:
+          - matchExpressions:
+              # Kubernetes node'larının label'larına göre filtre yapar
+              # key: Aranacak node label'ının adı
+              - key: disktype
+                # In operatörü: "values" listesindeki değerlerden BİRİ eşleşirse kural sağlanır
+                # Diğer operatörler: NotIn, Exists, DoesNotExist, Gt, Lt
+                operator: In
+                # Eşleşmesi gereken node label değerleri
+                # Bu pod'a "disktype=ssd" VEYA "disktype=nvme" label'ı olan node'lara yerleştirilecek
+                values: ["ssd", "nvme"]
+  containers:
+    - name: web
+      image: nginx:1.27-alpine
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi

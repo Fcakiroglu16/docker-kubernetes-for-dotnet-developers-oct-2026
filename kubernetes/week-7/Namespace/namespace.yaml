@@ -1,0 +1,4 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: week7-lab                           # Week-7 örneklerinin hepsi bu namespace'te çalışır

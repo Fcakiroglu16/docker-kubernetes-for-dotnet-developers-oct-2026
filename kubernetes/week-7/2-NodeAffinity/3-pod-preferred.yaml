@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-preferred
+  namespace: scheduling-lab
+spec:
+  affinity:
+    nodeAffinity:
+      # preferredDuringSchedulingIgnoredDuringExecution:
+      # - Scheduling sırasında kurallar TERCİHTİR, zorunlu değildir
+      # - Uyan node varsa pod oraya yerleşmeye çalışılır, hiçbiri uymazsa pod yine de herhangi bir node'a yerleşir (Pending kalmaz)
+      # - Pod çalışmaya başladıktan sonra node label'ı değişirse pod'a dokunulmaz (IgnoredDuringExecution)
+      preferredDuringSchedulingIgnoredDuringExecution:
+        # weight (1-100): Kuralın önem derecesi (ağırlık)
+        # Scheduler her node için, uyan kuralların weight değerlerini toplayıp node puanına ekler
+        # En yüksek toplam puanı alan node seçilir
+        - weight: 80
+          preference:
+            matchExpressions:
+              # disktype=ssd label'ı olan node'a +80 puan verilir
+              - key: disktype
+                operator: In
+                values: ["ssd"]
+        - weight: 20
+          preference:
+            matchExpressions:
+              # Hostname'i desktop-worker2 olan node'a +20 puan verilir
+              # kubernetes.io/hostname: Kubernetes'in her node'a otomatik eklediği label
+              - key: kubernetes.io/hostname
+                operator: In
+                values: ["desktop-worker2"]
+        # Örnek puanlama:
+        #   ssd label'lı node (worker2 değil)  -> 80 puan
+        #   worker2 (ssd değil)                -> 20 puan
+        #   hem ssd hem worker2                -> 100 puan (kazanır)
+        #   hiçbiri                            -> 0 puan (diğer node'lar uymuyorsa yine de buraya yerleşebilir)
+        # Not: Final karar sadece bu puana göre değil, scheduler'ın diğer skorlarıyla (kaynak doluluğu, dağılım vb.) birleşerek verilir
+  containers:
+    - name: web
+      image: nginx:1.27-alpine
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi

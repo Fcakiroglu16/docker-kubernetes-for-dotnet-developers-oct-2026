@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app-with-sidecar
+  namespace: week7-lab
+spec:
+  volumes:
+    - name: logs
+      emptyDir: {}
+  initContainers:
+    - name: log-shipper
+      image: busybox:1.37
+      restartPolicy: Always                 # Sidecar: başlar, bitmesi beklenmez, Pod boyunca çalışır
+      command: ["sh", "-c", "touch /logs/app.log; tail -f /logs/app.log"]
+      volumeMounts:
+        - name: logs
+          mountPath: /logs
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+  containers:
+    - name: app
+      image: busybox:1.37                   # Her 3 saniyede log dosyasına bir satır yazar
+      command: ["sh", "-c", "while true; do echo \"$(date +%T) siparis islendi\" >> /logs/app.log; sleep 3; done"]
+      volumeMounts:
+        - name: logs
+          mountPath: /logs
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi

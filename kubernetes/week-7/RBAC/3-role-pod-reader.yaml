@@ -1,0 +1,9 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role                                  # Namespace kapsamlı: sadece week7-lab içinde geçerli
+metadata:
+  name: pod-reader
+  namespace: week7-lab
+rules:
+  - apiGroups: [""]                         # "" = core API grubu (Pod, Service, ConfigMap, Secret...)
+    resources: ["pods", "pods/log"]         # pods/log bir alt kaynaktır (kubectl logs)
+    verbs: ["get", "list", "watch"]         # Sadece okuma. create, update, delete yok

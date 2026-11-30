@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-near-cache
+  namespace: scheduling-lab
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web-near-cache
+  template:
+    metadata:
+      labels:
+        app: web-near-cache
+    spec:
+      affinity:
+        podAffinity:
+          # Pod Affinity: Bu Pod'ları, belirli etiketlere sahip başka Pod'ların YANINA (aynı topoloji alanına) yerleştirir.
+          # "required..." = ZORUNLU kural (hard). Kural sağlanamazsa Pod schedule edilmez ve Pending durumunda kalır.
+          # "IgnoredDuringExecution" = Pod çalışmaya başladıktan sonra cache Pod'u silinse/taşınsa bile
+          #   mevcut Pod'lar yerinden çıkarılmaz; kural yalnızca schedule anında değerlendirilir.
+          # Önemli: app=cache etiketli Pod'un bu namespace'te (scheduling-lab) ÖNCEDEN çalışıyor olması gerekir,
+          #   aksi halde web-near-cache Pod'larının hiçbiri yerleşemez.
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: cache                                # Hedef: app=cache etiketli Pod'ların bulunduğu yer
+              # topologyKey: "aynı yer"in tanımı. kubernetes.io/hostname => aynı node.
+              # Örn. topology.kubernetes.io/zone verilseydi, aynı zone içindeki herhangi bir node yeterli olurdu.
+              # Amaç: web ile cache arasındaki ağ gecikmesini azaltmak (aynı node üzerinde haberleşme).
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: web
+          image: nginx:1.27-alpine
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

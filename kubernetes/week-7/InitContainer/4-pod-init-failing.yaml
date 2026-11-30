@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-init-failing
+  namespace: week7-lab
+spec:
+  initContainers:
+    - name: migrate
+      image: busybox:1.37
+      command: ["sh", "-c", "echo 'migration hatasi: veritabanina baglanilamadi'; exit 1"]   # Hata kodu ile biter
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+  containers:
+    - name: web
+      image: nginx:1.27-alpine              # Init container başarısız olduğu için hiç başlamaz
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi

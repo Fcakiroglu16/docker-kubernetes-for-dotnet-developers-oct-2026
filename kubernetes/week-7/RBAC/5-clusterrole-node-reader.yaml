@@ -1,0 +1,21 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole                           # Cluster kapsamlı: namespace alanı yok
+metadata:
+  name: node-reader
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]                    # Node namespace'siz kaynaktır, Role ile yetki verilemez
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding                    # ClusterRole'ü tüm cluster için bağlar
+metadata:
+  name: order-api-node-reader
+subjects:
+  - kind: ServiceAccount
+    name: order-api
+    namespace: week7-lab
+roleRef:
+  kind: ClusterRole
+  name: node-reader
+  apiGroup: rbac.authorization.k8s.io

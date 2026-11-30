@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: github-deployer                     # GitHub Actions'ın cluster'a karşı kimliği
+  namespace: week7-lab
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deployer
+  namespace: week7-lab
+rules:
+  - apiGroups: ["apps"]                     # Deployment "apps" API grubundadır
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "patch"] # patch: image güncelleme. list + watch: kubectl rollout status
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-deployer
+  namespace: week7-lab
+subjects:
+  - kind: ServiceAccount
+    name: github-deployer
+    namespace: week7-lab
+roleRef:
+  kind: Role
+  name: deployer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Secret                                # Süresi dolmayan token. Kubernetes "token" ve "ca.crt" alanlarını kendisi doldurur
+metadata:
+  name: github-deployer-token
+  namespace: week7-lab
+  annotations:
+    kubernetes.io/service-account.name: github-deployer # Token'ın ait olduğu ServiceAccount
+type: kubernetes.io/service-account-token   # Bu Secret silinirse token geçersiz olur

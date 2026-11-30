@@ -1,0 +1,42 @@
+# ÖRNEK: GitHub Actions workflow'u. Kubernetes manifest'i değildir, kubectl apply ile uygulanmaz.
+# Çalışması için .github/workflows/ klasörüne kopyalanır.
+# main'e her push'ta github-deployer ServiceAccount'u ile cluster'a bağlanır ve api-client Deployment'ını günceller.
+# Bu sürüm kubeconfig'i kubectl komutlarıyla elle oluşturur. Hazır action kullanan hali: 11-github-actions-deploy-action.yml
+# Adımların açıklaması: rbac.md, Adım 6
+name: api-client
+
+on:
+  push:
+    branches: [main]
+
+env:
+  IMAGE: ghcr.io/fcakiroglu16/api-client    # Örnek ad. Gerçekte bu image önceki adımda build edilip push edilir
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest                  # kubectl bu makinede hazır kurulu gelir
+    steps:
+      # Her commit'e özel etiket: sha-1a2b3c4
+      - name: Image etiketi
+        run: echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      # github-deployer-token Secret'ındaki token ve ca.crt ile runner'da kubeconfig oluşturur.
+      # Namespace context'e yazıldığı için sonraki komutlarda -n gerekmez.
+      - name: Cluster'a bağlan
+        env:
+          K8S_SERVER: ${{ secrets.K8S_SERVER }} # API server adresi, internetten erişilebilir olmalı
+          K8S_CA_CRT: ${{ secrets.K8S_CA_CRT }} # Secret'taki ca.crt, base64 haliyle
+          K8S_TOKEN: ${{ secrets.K8S_TOKEN }}   # Secret'taki token, decode edilmiş haliyle
+        run: |
+          echo "$K8S_CA_CRT" | base64 -d > ca.crt
+          kubectl config set-cluster k3s --server="$K8S_SERVER" --certificate-authority=ca.crt --embed-certs=true
+          kubectl config set-credentials github-deployer --token="$K8S_TOKEN"
+          kubectl config set-context ci --cluster=k3s --user=github-deployer --namespace=week7-lab
+          kubectl config use-context ci
+
+      # set image "patch", rollout status "list" ve "watch" yetkisini kullanır.
+      # deployer Role'ünde "create" yoktur: var olan Deployment güncellenir, yenisi oluşturulamaz.
+      - name: Deploy
+        run: |
+          kubectl set image deployment/api-client client=$IMAGE:$TAG
+          kubectl rollout status deployment/api-client --timeout=120s

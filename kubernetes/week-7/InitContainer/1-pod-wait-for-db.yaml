@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-wait-db
+  namespace: week7-lab
+  labels:
+    app: api-wait-db
+spec:
+  # Init Container: Ana container'lardan ÖNCE, sırayla ve tek tek çalışan hazırlık container'larıdır.
+  #   - Her init container başarıyla (exit code 0) bitmeden bir sonrakine ve ana container'a geçilmez.
+  #   - Başarısız olursa restartPolicy'ye göre yeniden denenir; Pod bu sürede "Init:0/1" durumunda kalır.
+  #   - Ana container'dan farklı image/araç kullanabilir (burada nc için busybox).
+  #   - Tipik kullanım: bağımlılık (DB, cache, API) hazır olana kadar beklemek, migration, config hazırlamak.
+  initContainers:
+    - name: wait-for-db                     # Ana container'dan ÖNCE çalışır, bitmeden ana container başlamaz
+      image: busybox:1.37
+      command:
+        - sh
+        - -c
+        - |
+          # nc -z: veri göndermeden sadece portun açık olup olmadığını kontrol eder (zero-I/O mode)
+          # -w 2: 2 saniye zaman aşımı; "db" = aynı namespace'teki db Service'inin DNS adı, 6379 = Redis portu
+          # Port açılana kadar döngü devam eder; açılınca döngü biter ve init container exit 0 ile tamamlanır.
+          until nc -z -w 2 db 6379; do
+            echo "db:6379 hazir degil, bekleniyor..."
+            sleep 2
+          done
+          echo "db hazir"
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+  # Ana container: Yalnızca tüm init container'lar başarıyla tamamlandıktan sonra başlar.
+  #   db Service'i hazır olmazsa bu container hiç başlamaz (Pod durumu Init:0/1).
+  containers:
+    - name: api
+      image: nginx:1.27-alpine
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi

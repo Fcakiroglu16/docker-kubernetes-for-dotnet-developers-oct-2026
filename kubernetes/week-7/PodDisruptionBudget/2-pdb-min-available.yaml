@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web-pdb
+  namespace: week7-lab
+spec:
+  minAvailable: 3                           # Gönüllü kesintilerde en az 3 Pod Ready kalmalı (4 replikadan 1'i gidebilir)
+  selector:
+    matchLabels:
+      app: web

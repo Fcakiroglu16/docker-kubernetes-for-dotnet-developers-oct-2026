@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-client
+  namespace: week7-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-client
+  template:
+    metadata:
+      labels:
+        app: api-client
+    spec:
+      serviceAccountName: order-api         # Pod template'ine yazılır, tüm replikalar aynı kimliği kullanır
+      containers:
+        - name: client
+          image: curlimages/curl:8.11.1     # API server'a token ile istek atmak için
+          command: ["sleep", "3600"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

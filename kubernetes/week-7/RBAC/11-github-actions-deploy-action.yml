@@ -1,0 +1,38 @@
+# ÖRNEK: GitHub Actions workflow'u. Kubernetes manifest'i değildir, kubectl apply ile uygulanmaz.
+# Çalışması için .github/workflows/ klasörüne kopyalanır.
+# main'e her push'ta github-deployer ServiceAccount'u ile cluster'a bağlanır ve api-client Deployment'ını günceller.
+# Bu sürüm cluster'a hazır action (azure/k8s-set-context) ile bağlanır. Elle yazılmış hali: 10-github-actions-deploy.yml
+# Adımların açıklaması: rbac.md, Adım 6
+name: api-client-action
+
+on:
+  push:
+    branches: [main]
+
+env:
+  IMAGE: ghcr.io/fcakiroglu16/api-client    # Örnek ad. Gerçekte bu image önceki adımda build edilip push edilir
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest                  # kubectl bu makinede hazır kurulu gelir
+    steps:
+      # Her commit'e özel etiket: sha-1a2b3c4
+      - name: Image etiketi
+        run: echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      # Hazır action: github-deployer-token Secret'ındaki token ve ca.crt ile runner'da kubeconfig oluşturur.
+      # Adında "azure" geçer ama Azure'a özel değildir, her Kubernetes cluster'ında çalışır.
+      - name: Cluster'a bağlan
+        uses: azure/k8s-set-context@v5
+        with:
+          method: service-account
+          k8s-url: ${{ secrets.K8S_SERVER }}    # API server adresi, internetten erişilebilir olmalı
+          k8s-secret: ${{ secrets.K8S_SECRET }} # github-deployer-token Secret'ının tüm YAML çıktısı
+
+      # set image "patch", rollout status "list" ve "watch" yetkisini kullanır.
+      # deployer Role'ünde "create" yoktur: var olan Deployment güncellenir, yenisi oluşturulamaz.
+      # Action context'e namespace yazmaz, bu yüzden her komutta -n verilir.
+      - name: Deploy
+        run: |
+          kubectl set image deployment/api-client client=$IMAGE:$TAG -n week7-lab
+          kubectl rollout status deployment/api-client -n week7-lab --timeout=120s

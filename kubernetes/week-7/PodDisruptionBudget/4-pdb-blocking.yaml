@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web-pdb
+  namespace: week7-lab
+spec:
+  minAvailable: 100%                        # Hiçbir Pod tahliye edilemez -> drain sonsuza kadar bekler (HATALI kullanım)
+  selector:
+    matchLabels:
+      app: web
