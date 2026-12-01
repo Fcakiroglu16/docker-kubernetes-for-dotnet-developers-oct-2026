@@ -1,9 +1,0 @@
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: default-deny-ingress
-  namespace: week7-lab
-spec:
-  podSelector: {}                           # Boş seçici: namespace'teki tüm Pod'lar
-  policyTypes:
-    - Ingress                               # ingress kuralı yazılmadı -> gelen trafiğin tamamı yasak
